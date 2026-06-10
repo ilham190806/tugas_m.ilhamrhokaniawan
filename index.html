@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <title>Vigenere Cipher</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --ink: #1a1209;
+            --parchment: #f5efe2;
+            --gold: #c8922a;
+            --gold-light: #e8b84b;
+            --cream: #faf6ed;
+            --shadow: rgba(26,18,9,0.15);
+        }
+
+        body {
+            background-color: var(--parchment);
+            font-family: 'DM Mono', monospace;
+            color: var(--ink);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(200,146,42,0.07) 39px, rgba(200,146,42,0.07) 40px),
+                repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(200,146,42,0.05) 59px, rgba(200,146,42,0.05) 60px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 16px;
+            border: 1.5px solid rgba(200,146,42,0.3);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .corner {
+            position: fixed;
+            width: 40px;
+            height: 40px;
+            z-index: 1;
+        }
+        .corner::before, .corner::after {
+            content: '';
+            position: absolute;
+            background: var(--gold);
+        }
+        .corner::before { width: 100%; height: 2px; top: 0; left: 0; }
+        .corner::after  { width: 2px; height: 100%; top: 0; left: 0; }
+        .c-tl { top: 10px; left: 10px; }
+        .c-tr { top: 10px; right: 10px; transform: scaleX(-1); }
+        .c-bl { bottom: 10px; left: 10px; transform: scaleY(-1); }
+        .c-br { bottom: 10px; right: 10px; transform: scale(-1); }
+
+        .glyph {
+            position: fixed;
+            font-family: 'Playfair Display', serif;
+            font-size: 11rem;
+            font-weight: 700;
+            color: rgba(200,146,42,0.04);
+            pointer-events: none;
+            z-index: 0;
+            line-height: 1;
+            animation: drift 18s ease-in-out infinite alternate;
+        }
+        .glyph-1 { top: -4rem; left: -3rem; animation-delay: 0s; }
+        .glyph-2 { bottom: -4rem; right: -2rem; animation-delay: -9s; }
+        @keyframes drift {
+            from { transform: translate(0, 0) rotate(-5deg); }
+            to   { transform: translate(12px, 15px) rotate(3deg); }
+        }
+
+        .card {
+            position: relative;
+            z-index: 2;
+            background: var(--cream);
+            border: 1px solid rgba(200,146,42,0.25);
+            border-radius: 2px;
+            padding: 52px 60px 48px;
+            width: min(520px, 90vw);
+            box-shadow:
+                0 2px 4px var(--shadow),
+                0 8px 32px var(--shadow),
+                inset 0 1px 0 rgba(255,255,255,0.8);
+            animation: rise 0.8s cubic-bezier(0.16,1,0.3,1) both;
+        }
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-rule {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+        .card-rule::before,
+        .card-rule::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+        }
+        .card-rule-diamond {
+            width: 8px;
+            height: 8px;
+            background: var(--gold);
+            transform: rotate(45deg);
+            flex-shrink: 0;
+        }
+
+        .title-eyebrow {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 500;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: var(--gold);
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.6rem;
+            font-weight: 700;
+            text-align: center;
+            color: var(--ink);
+            letter-spacing: -0.01em;
+            line-height: 1.1;
+            margin-bottom: 36px;
+        }
+
+        .field {
+            position: relative;
+            margin-bottom: 18px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.62rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(255,255,255,0.7);
+            border: 1px solid rgba(200,146,42,0.3);
+            border-radius: 1px;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.95rem;
+            color: var(--ink);
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+            letter-spacing: 0.03em;
+        }
+        input::placeholder { color: rgba(26,18,9,0.3); }
+        input:focus {
+            border-color: var(--gold);
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(200,146,42,0.1);
+        }
+
+        .btn-wrap {
+            margin-top: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px 24px;
+            border-radius: 1px;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        .btn-enkripsi {
+            background: var(--ink);
+            color: var(--gold-light);
+            border: none;
+        }
+        .btn-enkripsi::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(200,146,42,0.15) 50%, transparent 100%);
+            transform: translateX(-100%);
+            transition: transform 0.5s;
+        }
+        .btn-enkripsi:hover { background: #2c1f0e; }
+        .btn-enkripsi:hover::before { transform: translateX(100%); }
+        .btn-enkripsi:active { background: #3d2b14; }
+
+        .btn-dekripsi {
+            background: transparent;
+            color: var(--gold);
+            border: 1px solid rgba(200,146,42,0.5);
+        }
+        .btn-dekripsi:hover {
+            background: rgba(200,146,42,0.08);
+            border-color: var(--gold);
+        }
+        .btn-dekripsi:active {
+            background: rgba(200,146,42,0.15);
+        }
+
+        #result { margin-top: 28px; }
+
+        .result-box {
+            border-top: 1px solid rgba(200,146,42,0.2);
+            padding-top: 24px;
+            animation: rise 0.5s cubic-bezier(0.16,1,0.3,1) both;
+        }
+
+        .result-label {
+            font-size: 0.6rem;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .result-text {
+            font-family: 'DM Mono', monospace;
+            font-size: 1.15rem;
+            color: var(--ink);
+            letter-spacing: 0.1em;
+            word-break: break-all;
+            line-height: 1.6;
+            background: rgba(200,146,42,0.06);
+            border: 1px dashed rgba(200,146,42,0.3);
+            padding: 14px 16px;
+            border-radius: 1px;
+            user-select: all;
+        }
+
+        .copy-hint {
+            font-size: 0.58rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: rgba(26,18,9,0.35);
+            margin-top: 8px;
+            text-align: right;
+        }
+
+        .card-bottom { margin-top: 36px; }
+    </style>
+</head>
+<body>
+
+    <div class="corner c-tl"></div>
+    <div class="corner c-tr"></div>
+    <div class="corner c-bl"></div>
+    <div class="corner c-br"></div>
+
+    <div class="glyph glyph-1">V</div>
+    <div class="glyph glyph-2">C</div>
+
+    <div class="card">
+        <p class="title-eyebrow">Classical Cryptography</p>
+        <h1>Vigenère Cipher</h1>
+
+        <div class="card-rule">
+            <div class="card-rule-diamond"></div>
+        </div>
+
+        <div class="field">
+            <label class="field-label" for="text">Pesan</label>
+            <input type="text" id="text" placeholder="Masukkan pesan…">
+        </div>
+
+        <div class="field">
+            <label class="field-label" for="key">Kunci</label>
+            <input type="text" id="key" placeholder="Masukkan kunci enkripsi…">
+        </div>
+
+        <div class="btn-wrap">
+            <button class="btn-enkripsi" onclick="encrypt()">⬡ &nbsp;Enkripsi Pesan</button>
+            <button class="btn-dekripsi" onclick="decrypt()">⬡ &nbsp;Dekripsi Pesan</button>
+        </div>
+
+        <div id="result"></div>
+
+        <div class="card-bottom">
+            <div class="card-rule">
+                <div class="card-rule-diamond"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+function encrypt() {
+    const text = document.getElementById("text").value.toUpperCase();
+    const key  = document.getElementById("key").value.toUpperCase();
+
+    if (!text || !key) { showResult("— Masukkan pesan dan kunci —", true, ""); return; }
+
+    let result = "", j = 0;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if (c >= 65 && c <= 90) {
+            const shift = key.charCodeAt(j % key.length) - 65;
+            result += String.fromCharCode(((c - 65 + shift) % 26) + 65);
+            j++;
+        } else {
+            result += text[i];
+        }
+    }
+    showResult(result, false, "Ciphertext");
+}
+
+function decrypt() {
+    const text = document.getElementById("text").value.toUpperCase();
+    const key  = document.getElementById("key").value.toUpperCase();
+
+    if (!text || !key) { showResult("— Masukkan pesan dan kunci —", true, ""); return; }
+
+    let result = "", j = 0;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if (c >= 65 && c <= 90) {
+            const shift = key.charCodeAt(j % key.length) - 65;
+            result += String.fromCharCode(((c - 65 - shift + 26) % 26) + 65);
+            j++;
+        } else {
+            result += text[i];
+        }
+    }
+    showResult(result, false, "Plaintext");
+}
+
+function showResult(text, empty, label) {
+    const el = document.getElementById("result");
+    if (empty) {
+        el.innerHTML = `<div class="result-box"><p class="result-label">Keterangan</p><p class="result-text" style="color:rgba(26,18,9,0.4);font-size:0.85rem">${text}</p></div>`;
+    } else {
+        el.innerHTML = `
+            <div class="result-box">
+                <p class="result-label">${label}</p>
+                <p class="result-text">${text}</p>
+                <p class="copy-hint">klik untuk menyalin</p>
+            </div>`;
+    }
+}
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Enter") encrypt();
+});
+</script>
+
+</body>
+</html>
